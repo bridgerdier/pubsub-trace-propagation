@@ -1,0 +1,71 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.4'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'de.predic8.customers'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    set('springCloudGcpVersion', "7.0.0")
+    set('springCloudVersion', "2025.0.0")
+    set('apacheCamelVersion', "4.14.0")
+    set('opentelemetryInstrumentation', "2.18.1")
+}
+
+dependencyManagement {
+    imports {
+        mavenBom "com.google.cloud:spring-cloud-gcp-dependencies:${springCloudGcpVersion}"
+        mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+        mavenBom "org.apache.camel.springboot:camel-spring-boot-bom:${apacheCamelVersion}"
+        mavenBom "io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom:${opentelemetryInstrumentation}"
+    }
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'com.google.cloud:spring-cloud-gcp-starter-pubsub'
+
+    // FIXME:The adding of this dependency is a workaround to keep the Camel running.
+    // The 'camel.springboot.main-run-controller=true' property is not working as expected.
+     implementation 'org.springframework.boot:spring-boot-starter-web'
+
+    // Apache Camel dependencies for Google Pub/Sub and OpenTelemetry
+    implementation "org.apache.camel.springboot:camel-spring-boot-starter"
+    implementation "org.apache.camel.springboot:camel-google-pubsub-starter"
+    implementation "org.apache.camel.springboot:camel-opentelemetry2-starter"
+
+    // Automatic instrumentation for OpenTelemetry
+    //    Transition from Micrometer to OpenTelemetry for WebClient etc.
+    implementation 'io.micrometer:micrometer-tracing-bridge-otel'
+    //    Exporter for the Collector
+    implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
+    //   OpenTelemetry API and SDK and the OpenTelemetry Instrumentation for Spring Boot (Appender, etc.)
+     implementation 'io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter'
+
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    runtimeOnly 'org.springframework.boot:spring-boot-docker-compose'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

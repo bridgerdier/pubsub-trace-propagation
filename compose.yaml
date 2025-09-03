@@ -1,0 +1,55 @@
+services:
+  pubsub-emulator-1:
+    image: google/cloud-sdk:emulators
+    container_name: pubsub-emulator-1
+    ports:
+      - "8085:8085"
+    command: >
+      gcloud beta emulators pubsub start
+      --host-port=0.0.0.0:8085
+      --project=local
+    environment:
+      - PUBSUB_EMULATOR_HOST=localhost:8085
+      - PUBSUB_PROJECT_ID=local
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -f http://localhost:8085 || exit 1" ]
+      interval: 5s
+      retries: 5
+
+  setup-pubsub-1:
+    image: google/cloud-sdk:emulators
+    depends_on:
+      - pubsub-emulator-1
+    entrypoint:
+      - "bash"
+      - "-c"
+      - |
+        # Set emulator environment for REST API
+        export PUBSUB_EMULATOR_HOST=pubsub-emulator-1:8085
+        export PUBSUB_PROJECT_ID=local
+        # Wait until emulator is available
+        until curl -s http://pubsub-emulator-1:8085; do sleep 1; done
+        # Create topic and subscription using REST API
+        curl -X PUT "http://pubsub-emulator-1:8085/v1/projects/local/topics/demo-topic"
+        curl -H "Content-Type: application/json" \
+             -X PUT \
+             -d '{"topic":"projects/local/topics/demo-topic"}' \
+             "http://pubsub-emulator-1:8085/v1/projects/local/subscriptions/demo-sub"
+        curl -H "Content-Type: application/json" \
+             -X PUT \
+             -d '{"topic":"projects/local/topics/demo-topic"}' \
+             "http://pubsub-emulator-1:8085/v1/projects/local/subscriptions/demo-sub.copy"
+    restart: "no"
+
+  otel-collector-1:
+    image: otel/opentelemetry-collector-contrib
+    container_name: otel-collector-1
+    environment:
+      - SERVICE_NAME=Apache Camel POC
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
+    ports:
+      - 13133:13133 # health_check extension
+      - 4317:4317 # OTLP gRPC receiver
+      - 4318:4318 # OTLP http receiver
+
